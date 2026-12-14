@@ -42,7 +42,14 @@ at 1.5 and 0.44 ± 0.011 at 2. When tuned, NLMS is slightly better than LMS
 (0.013 vs 0.016); its main advantage is a predictable safe range. The failure point is
 consistent with two learners sharing one error signal (combined bound mu_h + mu_d < 2).
 
-![stability](stability.png)
+![stability](stability_seeds.png)
+
+![trace](trace.png)
+
+*Illustrative episode (seed 3). Net gain G (1 = perfect). LMS at rate 1 and NLMS at
+rate 0.6 recover within ~10 steps after the electrode shift (step 30). LMS at rate 10
+oscillates between ~0.4 and ~9 from the start of the episode, before the shift,
+indicating self-sustained instability (period-2 oscillation), bounded only by gain clipping.*
 
 ## Limitations
 - Simulated human (an LMS model), not human subjects; no real EMG data.
