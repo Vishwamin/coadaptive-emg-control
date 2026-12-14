@@ -35,14 +35,21 @@ from 0.02 to 3.5 as adaptation rates increased. Gain error exposes instability
 that the task metric does not.
 
 **3. Plain LMS is unstable at high rates; NLMS gives a predictable limit.**
-Plain LMS error: 0.02 (rate 0.5-1), 0.42 (rate 5), 1.5 (rate 10), 3.5 (rate 20).
-NLMS reaches about 0.014 at mu = 0.3-0.6, degrades at 1.5 (0.30) and fails at
-2-3 (0.44, 0.92). The failure point is consistent with two learners sharing one
-error signal, giving a combined bound mu_human + mu_decoder < 2.
-At their best-tuned rates LMS and NLMS perform about the same (0.016 vs 0.014);
-NLMS's advantage is that its safe range is predictable rather than found by trial and error.
+Mean ± std over 5 repeats of 8 episodes each (one trained policy):
+LMS gain error 0.016 ± 0.001 (rate 1), 0.42 ± 0.05 (rate 5), 1.52 ± 0.16 (rate 10),
+3.62 ± 0.07 (rate 20). NLMS reaches 0.013 ± 0.000 (mu 0.6), rises to 0.30 ± 0.014
+at 1.5 and 0.44 ± 0.011 at 2. When tuned, NLMS is slightly better than LMS
+(0.013 vs 0.016); its main advantage is a predictable safe range. The failure point is
+consistent with two learners sharing one error signal (combined bound mu_h + mu_d < 2).
 
-![stability](stability.png)
+![stability](stability_seeds.png)
+
+![trace](trace.png)
+
+*Illustrative episode (seed 3). Net gain G (1 = perfect). LMS at rate 1 and NLMS at
+rate 0.6 recover within ~10 steps after the electrode shift (step 30). LMS at rate 10
+oscillates between ~0.4 and ~9 from the start of the episode, before the shift,
+indicating self-sustained instability (period-2 oscillation), bounded only by gain clipping.*
 
 ## Limitations
 - Simulated human (an LMS model), not human subjects; no real EMG data.
