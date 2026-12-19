@@ -3,12 +3,12 @@ from collections import deque
 from stable_baselines3 import PPO
 from train_ppo import ENV_ID
 
-def run(model, eta_h, eta_d, delay=2, n_ep=30, norm=False):
+def run(model, eta_h, eta_d, delay=2, n_ep=30, norm=False, seed0=0):
     env = gym.make(ENV_ID); lo, hi = env.action_space.low, env.action_space.high
     k = len(lo); succ, gerr = [], []
     for ep in range(n_ep):
-        rng = np.random.default_rng(ep)
-        obs, _ = env.reset(seed=ep)
+        rng = np.random.default_rng(ep + seed0)
+        obs, _ = env.reset(seed=ep + seed0)
         g, c, gh = np.ones(k), np.ones(k), np.ones(k)
         buf = deque([np.zeros(k)] * delay); done, t = False, 0
         while not done:
