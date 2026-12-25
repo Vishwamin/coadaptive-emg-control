@@ -3,7 +3,7 @@ from collections import deque
 from stable_baselines3 import PPO
 from train_ppo import ENV_ID
 
-def run(model, eta_h, eta_d, delay=2, n_ep=30, norm=False, seed0=0):
+def run(model, eta_h, eta_d, delay=2, n_ep=30, norm=False, seed0=0, drift=0.005, obs_noise=0.0, shift=(0.4, 0.7), common=False):
     env = gym.make(ENV_ID); lo, hi = env.action_space.low, env.action_space.high
     k = len(lo); succ, gerr = [], []
     for ep in range(n_ep):
@@ -14,10 +14,11 @@ def run(model, eta_h, eta_d, delay=2, n_ep=30, norm=False, seed0=0):
         while not done:
             a, _ = model.predict(obs, deterministic=True)
             ai = np.clip((a - lo) / (hi - lo), 0, 1)       # intended activation
-            if t == 30: g = g * rng.uniform(0.4, 0.7, k)    # electrode shift
-            g = g * np.exp(0.005 * rng.standard_normal(k))  # slow drift
+            if t == 30: g = g * (rng.uniform(*shift) if common else rng.uniform(*shift, k))
+            g = g * np.exp(drift * rng.standard_normal(k))  # slow drift
             applied = np.clip(g * (c * ai) / gh, 0, 1)
             e = ai - applied                                # error (intent - effect)
+            if obs_noise: e = e + obs_noise * rng.standard_normal(k)
             step = e * ai / (0.05 + ai**2) if norm else e * ai
             buf.append(step)
             c = np.clip(c + eta_h * buf.popleft(), 0.2, 5)  # human, delayed

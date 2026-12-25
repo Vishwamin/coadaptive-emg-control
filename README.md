@@ -2,8 +2,9 @@
 
 A simulation study of the EMG signal chain and of what happens when a prosthesis
 user and an adaptive decoder both try to correct the same error. A trained RL
-policy supplies the user's intended muscle activations; the analysis is about
-the instrumentation chain, adaptive filtering and loop stability.
+policy supplies the user's intended muscle activations; the analysis is about the
+instrumentation chain, adaptive filtering and loop stability. Model assumptions
+were checked against real forearm EMG recordings (one participant, public dataset).
 
 ## Problem
 In myoelectric prostheses, electrode shift and skin changes weaken the limb's
@@ -20,11 +21,13 @@ interact badly.
   50 Hz notch, RMS envelope, rest-noise-floor calibration. Optional ADC model
   (quantization and clipping).
 - **Co-adaptation:** per-muscle net gain `G = g*c/g_d`, where `g` is electrode
-  gain (step drop to 40-70% at t=30, plus slow drift), `c` is the human's effort
-  (delayed LMS update) and `g_d` is the decoder's gain estimate (LMS update).
-  The normalized variant (NLMS) divides each update by `eps + a^2`.
+  gain (step change at t=30, plus slow drift), `c` is the human's effort (delayed
+  LMS update) and `g_d` is the decoder's gain estimate (LMS update). The normalized
+  variant (NLMS) divides each update by `eps + a^2`. Optional measurement noise on
+  the error signal.
 - **Metrics:** success rate, and gain error `sum(a*|G-1|)/sum(a)`
   (0 = perfect compensation).
+- **Real-data check:** forearm sEMG from the GRABMyo dataset (see Data).
 
 ## Results
 
@@ -78,29 +81,75 @@ read 0), but the closed loop compensates. 20 episodes per point; the threshold
 between 0.5 and 1.0 was not resolved. Untested hypothesis: the muscle signal's own
 randomness acts as dither.
 
+**6. With noisy error measurements the best adaptation rate is low and nearly
+insensitive to drift speed.**
+Adding measurement noise (0.1) to the error signal gives a U-shaped error curve
+versus NLMS rate (lag at low mu, noise-chasing at high mu); the best mu is 0.1-0.2,
+versus 0.3-0.6 without noise. Across a 40x range of electrode drift speed
+(0.002-0.08 per step) the best mu moved only from 0.1 to 0.2, and a fixed mu = 0.2
+stayed within ~10% of the best rate in every condition tested. This argues against a
+learned rate-tuner in this setup. Coarse grid, one seed, 8 episodes per cell, one
+noise level. Hypothesis (untested): the optimal rate follows the steady-state Kalman
+gain, which depends on the drift-to-noise ratio.
+
+**7. Real EMG (GRABMyo, one participant, 3 sessions) vs. model assumptions.**
+The real spectrum is band-limited (energy mainly 20-150 Hz, decaying above) rather
+than white as modeled, and the recording already shows a narrow notch near 60 Hz,
+consistent with a North American grid; a notch must match the local mains frequency
+(50 Hz in India). Active/rest RMS ratios were 2.1-3.3x (6.3-10.3 dB), corresponding
+roughly to sigma = 0.3-0.5 in the simulated noise model (a rough mapping, since real
+rest includes amplifier noise). Session-to-session RMS gain for the same gesture rose
+by a median of 1.55x (session 2) and 1.05x (session 3), with a narrow spread across
+channels, unlike the assumed independent per-muscle drop to 0.4-0.7. Limitations: one
+participant, uncontrolled effort, electrodes re-applied each session; the decoder was
+not run on real EMG.
+
+![real emg](real_emg.png)
+
+**8. Direction of electrode gain change matters through actuator saturation.**
+Using the direction and spread seen in the real recordings (a common rise of about
+1.4-1.75x) alongside the original independent drop to 0.4-0.7x: with no adaptation,
+gain error was 0.31-0.41 in all four cases, but success was lower for a drop
+(0.53-0.73) than for a rise (0.87), consistent with a drop demanding activation above
+its ceiling of 1 while a rise can be compensated by reducing drive. LMS (rate 1) and
+NLMS (mu 0.6) reduced gain error to 0.01-0.05 in every case. 15 episodes per cell
+(one episode = 0.07 in success), one policy; the saturation explanation was not
+tested directly, and the linearized analysis in finding 4 does not capture it.
+
 ## Demo
 `demo.mp4`: the same arm and targets with stable NLMS (rate 0.6) vs. plain LMS
 (rate 10), with net gain G plotted underneath. The arm motion looks similar in both,
 while G does not, which is the point of finding 2.
 
+## Data
+Real EMG from GRABMyo (PhysioNet), forearm channels of participant 1, sessions 1-3:
+Pradhan, A., He, J. & Jiang, N. *Multi-day dataset of forearm and wrist
+electromyogram for hand gesture recognition and biometrics.* Scientific Data 9, 733
+(2022). https://doi.org/10.1038/s41597-022-01836-y. The data are not redistributed
+here; `real_emg.py` downloads them from PhysioNet.
+
 ## Limitations
-- Simulated human (an LMS model), not human subjects; no real EMG data.
-- EMG modeled as white noise; real EMG is non-stationary and correlated across muscles.
-- Three trained policies, 8-20 episodes per point; success has coarse resolution
-  (steps of 0.05 at 20 episodes).
-- The stability analysis is linearized and covers the even delays checked; clipping
-  and noise in the simulation are not in the model.
+- Simulated human (an LMS model), not human subjects. Real EMG was used only to check
+  model assumptions (one participant); the decoder was not run on real signals.
+- The EMG model is white noise, whereas real EMG is band-limited, non-stationary and
+  correlated across muscles.
+- Three trained policies in finding 3, one policy elsewhere; 8-20 episodes per point
+  (success has coarse resolution, steps of 0.05-0.07).
+- The stability analysis is linearized and covers the even delays checked; clipping,
+  saturation and noise in the simulation are not in the model.
 - ADC experiment: threshold not resolved; dither explanation untested.
+- Real-data check: one participant, uncontrolled effort, electrodes re-applied between
+  sessions.
 
 ## Future work
-- Real EMG: public datasets (e.g. NinaPro) or a MyoWare sensor with an ESP32 ADC.
-- Test whether the best adaptation rate changes with drift speed, and only then
-  consider an RL agent that learns the rate online.
+- Run the decoder on real EMG with a task-level evaluation (more participants).
+- Compare the optimal adaptation rate with a steady-state Kalman-gain prediction.
 - Signal-level metrics (decoded vs. true activation) alongside task success.
+- Hardware validation with a low-cost EMG sensor and an ESP32 ADC.
 
 ## Reproduce
 ```
-pip install myosuite stable-baselines3 matplotlib scipy numpy imageio imageio-ffmpeg
+pip install myosuite stable-baselines3 matplotlib scipy numpy imageio imageio-ffmpeg wfdb requests
 python train_ppo.py       # trains ppo_elbow.zip
 python emg_chain.py       # noise / hum experiment
 python fix_test.py        # calibration fix
@@ -113,5 +162,8 @@ python multi_policy.py    # three independent policies
 python theory_overlay.py  # theory_vs_experiment.png
 python adc_test.py        # ADC resolution sweep
 python adc_test2.py       # ADC range sweep
+python drift_sweep.py     # best rate vs drift speed (drift_sweep.csv)
+python shift_test.py      # direction of electrode gain change
+python real_emg.py        # real EMG check (downloads ~100 MB) -> real_emg.png
 python make_demo.py       # demo.mp4
 ```
